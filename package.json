@@ -1,0 +1,33 @@
+{
+  "name": "wedding-qr-platform-backend",
+  "version": "1.0.0",
+  "description": "Node.js backend for Wedding QR Photo & Video Platform",
+  "main": "src/server.js",
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "create-super-admin": "node src/scripts/createSuperAdmin.js"
+  },
+  "keywords": [
+    "wedding",
+    "qr",
+    "photo",
+    "video",
+    "platform"
+  ],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.6.1",
+    "express": "^4.18.2",
+    "express-validator": "^7.0.1",
+    "firebase-admin": "^12.0.0",
+    "uuid": "^9.0.1"
+  },
+  "devDependencies": {
+    "nodemon": "^3.0.2"
+  }
+}
