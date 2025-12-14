@@ -3,6 +3,7 @@ import { verifyToken, requireEventAdmin } from '../middleware/auth.js';
 import { asyncHandler } from '../middleware/errorHandler.js';
 import { db } from '../config/firebase.js';
 import { PermissionResolver } from '../utils/permissions.js';
+import { StorageService } from '../services/storageService.js';
 
 const router = express.Router();
 
@@ -81,11 +82,21 @@ router.get('/:mediaId', asyncHandler(async (req, res) => {
     return res.status(403).json({ error: 'Access denied' });
   }
 
-  // Return media with base64 data for individual media requests
+  // Return media with download URL
+  let downloadUrl = null;
+  if (mediaData.filePath) {
+    try {
+      downloadUrl = await StorageService.getDownloadUrl(mediaData.filePath);
+    } catch (error) {
+      console.error('Error generating download URL:', error);
+    }
+  }
+
   res.json({
     id: mediaDoc.id,
     ...mediaData,
-    // Include base64 data with proper data URI format
+    downloadUrl,
+    // Deprecated but kept for backward compatibility if data exists
     dataUri: mediaData.base64Data 
       ? `data:${mediaData.fileType};base64,${mediaData.base64Data}`
       : null,
@@ -186,7 +197,7 @@ router.delete('/:mediaId', requireEventAdmin, asyncHandler(async (req, res) => {
 
 /**
  * GET /api/media/:mediaId/download
- * Get media data as base64 (if user has download permission)
+ * Get secure download URL (if user has download permission)
  */
 router.get('/:mediaId/download', asyncHandler(async (req, res) => {
   const { mediaId } = req.params;
@@ -221,16 +232,32 @@ router.get('/:mediaId/download', asyncHandler(async (req, res) => {
     return res.status(401).json({ error: 'Authentication required' });
   }
 
-  // Return base64 data with proper data URI format
-  if (!mediaData.base64Data) {
-    return res.status(404).json({ error: 'Media data not found' });
+  // Handle legacy base64 data
+  if (mediaData.base64Data) {
+    return res.json({
+      dataUri: `data:${mediaData.fileType};base64,${mediaData.base64Data}`,
+      fileName: mediaData.originalFileName || mediaData.fileName,
+      fileType: mediaData.fileType,
+      isLegacy: true
+    });
   }
 
-  res.json({ 
-    dataUri: `data:${mediaData.fileType};base64,${mediaData.base64Data}`,
-    fileName: mediaData.originalFileName || mediaData.fileName,
-    fileType: mediaData.fileType,
-  });
+  if (!mediaData.filePath) {
+    return res.status(404).json({ error: 'Media file path not found' });
+  }
+
+  try {
+    const downloadUrl = await StorageService.getDownloadUrl(mediaData.filePath);
+
+    res.json({
+      downloadUrl,
+      fileName: mediaData.originalFileName || mediaData.fileName,
+      fileType: mediaData.fileType,
+    });
+  } catch (error) {
+    console.error('Error generating download URL:', error);
+    res.status(500).json({ error: 'Failed to generate download URL' });
+  }
 }));
 
 export default router;
